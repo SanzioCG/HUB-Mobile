@@ -40,13 +40,14 @@ export function defaultApiUrl(): string | null {
 export const defaultDelivery: Delivery = ENV_GLB_DELIVERY === 'offline' ? 'offline' : 'online';
 
 /**
- * Android AR sahifasini ochish yo'li (M-A5): `custom-tabs` — expo-web-browser (Chrome Custom Tabs, ilovaga qaytish
- * qulay); `chrome` — Linking.openURL (to'liq Chrome). WebXR Custom Tabs'da ishlamasa —
- * EXPO_PUBLIC_AR_OPEN=chrome. Founder telefonda tekshiradi (M-A5 hisoboti).
+ * Android AR sahifasini ochish yo'li (M-A5): `chrome` — Linking.openURL (to'liq Chrome); `custom-tabs` —
+ * expo-web-browser (Chrome Custom Tabs). 2026-11-15: Custom Tabs'da WebXR `immersive-ar` sessiyasi ochilmadi
+ * ("The specified session configuration is not supported") — standart endi to'liq Chrome;
+ * EXPO_PUBLIC_AR_OPEN=custom-tabs bilan qaytariladi.
  */
 export type ArOpen = 'custom-tabs' | 'chrome';
 export const AR_OPEN: ArOpen =
-  envString(process.env.EXPO_PUBLIC_AR_OPEN) === 'chrome' ? 'chrome' : 'custom-tabs';
+  envString(process.env.EXPO_PUBLIC_AR_OPEN) === 'custom-tabs' ? 'custom-tabs' : 'chrome';
 
 /** API so'rovlari uchun timeout. */
 export const API_TIMEOUT_MS = 15_000;
