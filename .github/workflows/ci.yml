@@ -85,8 +85,21 @@ jobs:
       - name: mobile jest
         run: npm run jest -w @hub-mobile/mobile
 
+      # expo-doctor's other checks fail the build. Its "packages match the latest SDK patch" check
+      # changes whenever Expo publishes a patch (not with our code), and bringing the packages up
+      # means a new APK (runtime fingerprint): it is reported as a warning by the next step.
       - name: expo-doctor
         run: npm run doctor -w @hub-mobile/mobile
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: '1'
+
+      - name: Expo SDK patch versions (warning, needs a new APK)
+        working-directory: apps/mobile
+        run: |
+          if ! npx expo install --check > /tmp/expo-check.txt 2>&1; then
+            cat /tmp/expo-check.txt
+            echo "::warning::Expo SDK paketlari eng so'nggi patch'dan orqada (npx expo install --check). Yangilash yangi APK talab qiladi."
+          fi
 
       - name: viewer asset copy (same size as dist)
         run: |
