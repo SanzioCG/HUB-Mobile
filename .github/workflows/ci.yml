@@ -1,0 +1,116 @@
+# M-CI-1: the same gate as scripts/check-mobile.ps1 (npm run check), on every push to main and
+# every pull request, plus `npm audit` of the app's own dependencies. A red check means the change
+# breaks the viewer, the app, the sample GLBs or brings a known high / critical vulnerability.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint + prettier
+        run: npm run lint && npm run format:check
+
+      # M-A6: apps/mobile/src/ui/generated matches assets/ ("npm run icons" when it does not).
+      - name: icons (assets/)
+        run: npm run icons -- --check
+
+      # M-A6: assets/ size and format are errors; temporary (TMP) files only a warning.
+      - name: assets (size, format)
+        run: |
+          npm run check:assets
+          tmp=$(node scripts/check-assets.mjs --list-tmp | paste -sd ',' -)
+          if [ -n "$tmp" ]; then echo "::warning::TMP fayllar: $tmp"; fi
+
+      - name: test (viewer, mock, sample-glb)
+        run: npm test
+
+      - name: GLB generation + QR
+        run: npm run fixtures
+
+      - name: gltf-validator
+        run: npm run validate -w @hub-mobile/sample-glb
+
+      # M-A3: every revision has its AR variant; M-A4: the heavy sample exists (no AR variant).
+      - name: AR GLB and the heavy sample
+        run: |
+          cd mock/fixtures/glb
+          ar=$(ls *-ar.glb 2>/dev/null | wc -l)
+          main=$(ls *.glb | grep -v -- '-ar\.glb$' | grep -vx 'm0-heavy.glb' | wc -l)
+          if [ "$ar" -eq 0 ] || [ "$ar" -ne "$main" ]; then
+            echo "::error::AR GLB: $main asosiy, $ar AR varianti"; exit 1
+          fi
+          test -f m0-heavy.glb || { echo "::error::m0-heavy.glb yaratilmagan"; exit 1; }
+          echo "AR GLB: $ar; m0-heavy.glb $(du -h m0-heavy.glb | cut -f1)"
+
+      - name: viewer build (one index.html)
+        run: |
+          npm run build -w @hub-mobile/viewer
+          files=$(find packages/viewer/dist -type f)
+          if [ "$files" != "packages/viewer/dist/index.html" ]; then
+            echo "::error::viewer bundle: bitta index.html kutilgan, topildi: $files"; exit 1
+          fi
+
+      - name: mobile typecheck
+        run: npm run types -w @hub-mobile/mobile
+
+      - name: mobile lint
+        run: npm run lint -w @hub-mobile/mobile
+
+      - name: mobile jest
+        run: npm run jest -w @hub-mobile/mobile
+
+      # expo-doctor's other checks fail the build. Its "packages match the latest SDK patch" check
+      # changes whenever Expo publishes a patch (not with our code), and bringing the packages up
+      # means a new APK (runtime fingerprint): it is reported as a warning by the next step.
+      - name: expo-doctor
+        run: npm run doctor -w @hub-mobile/mobile
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: '1'
+
+      - name: Expo SDK patch versions (warning, needs a new APK)
+        working-directory: apps/mobile
+        run: |
+          if ! npx expo install --check > /tmp/expo-check.txt 2>&1; then
+            cat /tmp/expo-check.txt
+            echo "::warning::Expo SDK paketlari eng so'nggi patch'dan orqada (npx expo install --check). Yangilash yangi APK talab qiladi."
+          fi
+
+      - name: viewer asset copy (same size as dist)
+        run: |
+          npm run copy-viewer -w @hub-mobile/mobile
+          asset=apps/mobile/assets/viewer/viewer.html
+          test -f "$asset" || { echo "::error::viewer asset yo'q: $asset"; exit 1; }
+          if [ "$(stat -c %s "$asset")" -ne "$(stat -c %s packages/viewer/dist/index.html)" ]; then
+            echo "::error::viewer asset hajmi dist bilan mos emas"; exit 1
+          fi
+
+      # The packages the app and the viewer ship with (not the dev tools): high or critical fails.
+      # Moderate ones inside Expo SDK 58 (expo, react-native-svg, lucide) have no fix within the SDK.
+      - name: npm audit (high, critical)
+        run: npm audit --omit=dev --audit-level=high

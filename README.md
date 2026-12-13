@@ -113,6 +113,10 @@ validator, viewer build, `expo-doctor` and the viewer copy into the app:
 powershell -ExecutionPolicy Bypass -File scripts/check-mobile.ps1 -Quiet
 ```
 
+GitHub runs the same steps on every push to `main` and every pull request (`.github/workflows/ci.yml`), plus
+`npm audit --omit=dev --audit-level=high`: a high or critical vulnerability in what the app ships with fails the check.
+Packages behind the newest Expo SDK patch are only a warning there (`npx expo install --check`): updating them needs a new APK.
+
 ## Documentation
 
 - [Contract `uhub-mobile/1.10`](docs/contract/uhub-mobile-1.10.md) and [integration guide](docs/contract/HUB-MOBILE-INTEGRATION.md)

@@ -115,6 +115,11 @@ glTF validator, viewer build, `expo-doctor` va viewer'ni ilovaga nusxalash:
 powershell -ExecutionPolicy Bypass -File scripts/check-mobile.ps1 -Quiet
 ```
 
+GitHub xuddi shu qadamlarni `main` ga har push va har pull request'da yurgizadi (`.github/workflows/ci.yml`), qo'shimcha
+`npm audit --omit=dev --audit-level=high`: ilova bilan birga ketadigan kutubxonada yuqori yoki kritik zaiflik bo'lsa,
+tekshiruv qizil bo'ladi. Expo SDK'ning eng yangi patch'idan orqada qolgan paketlar u yerda faqat ogohlantirish
+(`npx expo install --check`): ularni yangilash yangi APK talab qiladi.
+
 ## Hujjatlar
 
 - [Kontrakt `uhub-mobile/1.10`](docs/contract/uhub-mobile-1.10.md) va [integratsiya yo'riqnomasi](docs/contract/HUB-MOBILE-INTEGRATION.md)
